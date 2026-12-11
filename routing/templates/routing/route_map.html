@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="origin">
+  <title>USA Fuel Route Optimizer</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  >
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    form.controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    form.controls input[type="text"],
+    form.controls select {
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+    .city-combo {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .city-combo input[type="text"] {
+      width: 215px;
+      padding-right: 30px;
+    }
+    .combo-toggle {
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: #64748b;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+    }
+    .combo-toggle:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .combo-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      width: 260px;
+      max-height: 320px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+      z-index: 2000;
+      padding: 4px 0;
+    }
+    .combo-group {
+      padding: 6px 12px 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      background: #f8fafc;
+      border-top: 1px solid #f1f5f9;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .combo-group:first-child {
+      border-top: none;
+    }
+    .combo-option {
+      width: 100%;
+      text-align: left;
+      padding: 7px 12px;
+      border: none;
+      background: transparent;
+      color: #0f172a;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .combo-option:hover,
+    .combo-option.active {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .combo-option.selected {
+      font-weight: 600;
+    }
+    .combo-hint {
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #64748b;
+      border-top: 1px solid #f1f5f9;
+    }
+    form.controls button[type="submit"] {
+      padding: 7px 14px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    form.controls button[type="submit"]:hover { background: #1d4ed8; }
+    .error-banner {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-bottom: 1px solid #fecaca;
+      padding: 10px 20px;
+      font-size: 14px;
+    }
+    main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    aside {
+      width: 370px;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    #map {
+      flex: 1;
+      min-height: 400px;
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+    }
+    .stat-value {
+      font-size: 16px;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+    .assumption {
+      font-size: 12px;
+      color: #475569;
+      background: #f1f5f9;
+      padding: 9px 10px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+    h2 {
+      font-size: 14px;
+      margin: 0 0 10px 0;
+      color: #1e293b;
+    }
+    .stop-item {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .stop-item:hover { border-color: #2563eb; }
+    .stop-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .stop-meta {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 4px;
+      line-height: 1.45;
+    }
+    .empty-state {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.5;
+    }
+    .route-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
+    }
+    .pin-start { background: #16a34a; }
+    .pin-finish { background: #dc2626; }
+    .pin-stop { background: #d97706; }
+    @media (max-width: 820px) {
+      main { flex-direction: column; }
+      aside { width: 100%; max-height: 42vh; border-right: none; border-bottom: 1px solid #e2e8f0; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>USA Fuel Route Optimizer</h1>
+    <form class="controls" method="get" action="/api/v1/route-map/">
+      <div class="city-combo" data-combo>
+        <input
+          type="text"
+          name="start"
+          value="{{ start }}"
+          placeholder="Select or type start city..."
+          autocomplete="off"
+          required
+        >
+        <button type="button" class="combo-toggle" aria-label="Show start city dropdown">&#9662;</button>
+        <div class="combo-menu" hidden></div>
+      </div>
+      <div class="city-combo" data-combo>
+        <input
+          type="text"
+          name="finish"
+          value="{{ finish }}"
+          placeholder="Select or type finish city..."
+          autocomplete="off"
+          required
+        >
+        <button type="button" class="combo-toggle" aria-label="Show finish city dropdown">&#9662;</button>
+        <div class="combo-menu" hidden></div>
+      </div>
+      <select name="start_full_tank" aria-label="Starting fuel level">
+        <option value="true" {% if start_full_tank %}selected{% endif %}>Full tank (500 mi)</option>
+        <option value="false" {% if not start_full_tank %}selected{% endif %}>Empty tank (0 mi)</option>
+      </select>
+      <button type="submit">Plan Route</button>
+    </form>
+  </header>
+
+  {% if error %}
+    <div class="error-banner">{{ error }}</div>
+  {% endif %}
+
+  <main>
+    <aside>
+      {% if plan %}
+        <div class="summary-grid">
+          <div class="stat-card">
+            <div class="stat-label">Distance</div>
+            <div class="stat-value">{{ plan.route_summary.total_distance_miles }} mi</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Duration</div>
+            <div class="stat-value">{{ plan.route_summary.total_duration_hours }} hrs</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Stops Fuel Cost</div>
+            <div class="stat-value">${{ plan.route_summary.total_fuel_cost_usd }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Full Trip Est.</div>
+            <div class="stat-value">${{ plan.route_summary.estimated_full_trip_fuel_cost_usd }}</div>
+          </div>
+        </div>
+        <div class="assumption">
+          <strong>{{ plan.route_summary.stops_count }} optimal stops</strong> |
+          Used: {{ plan.route_summary.total_gallons_used }} gal |
+          Purchased: {{ plan.route_summary.total_gallons_purchased }} gal<br>
+          {{ plan.route_summary.assumption }}
+        </div>
+        <h2>Optimal Fuel Stops</h2>
+        {% if plan.fuel_stops %}
+          {% for stop in plan.fuel_stops %}
+            <div class="stop-item" data-stop="{{ stop.stop_number }}">
+              <div class="stop-header">
+                <span>#{{ stop.stop_number }} {{ stop.name }}</span>
+                <span>${{ stop.stop_cost_usd }}</span>
+              </div>
+              <div class="stop-meta">
+                {{ stop.address }}<br>
+                {{ stop.city }}, {{ stop.state }} | Mile {{ stop.mile_marker }}<br>
+                ${{ stop.price_per_gallon }}/gal | {{ stop.gallons_filled }} gal filled
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="empty-state">No fuel stops required for this trip within the 500-mile initial tank range.</p>
+        {% endif %}
+      {% else %}
+        <h2>Route Planner</h2>
+        <p class="empty-state">
+          Enter a US start and finish city above and click <strong>Plan Route</strong> to view the driving path and lowest-cost refueling stops.
+        </p>
+      {% endif %}
+    </aside>
+    <div id="map"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  {{ city_picker|json_script:"city-picker-data" }}
+  {% if plan %}
+    {{ plan.route_geojson|json_script:"route-geojson-data" }}
+  {% endif %}
+  <script>
+    (function () {
+      const pickerEl = document.getElementById("city-picker-data");
+      if (!pickerEl) return;
+      const cityData = JSON.parse(pickerEl.textContent);
+      const popular = cityData.popular || [];
+      const allCities = cityData.all || [];
+      const popularSet = new Set(popular);
+      const remaining = allCities.filter(function (c) { return !popularSet.has(c); });
+      const combos = [];
+
+      function closeAllMenus(exceptMenu) {
+        combos.forEach(function (item) {
+          if (item.menu !== exceptMenu) {
+            item.menu.hidden = true;
+            item.activeIndex = -1;
+          }
+        });
+      }
+
+      function addGroupLabel(menu, label) {
+        const div = document.createElement("div");
+        div.className = "combo-group";
+        div.textContent = label;
+        menu.appendChild(div);
+      }
+
+      function renderOptions(combo, query, useFilter) {
+        const menu = combo.menu;
+        const currentVal = combo.input.value.trim().toLowerCase();
+        menu.innerHTML = "";
+        combo.buttons = [];
+        combo.activeIndex = -1;
+
+        function appendCityButton(city) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "combo-option" + (city.toLowerCase() === currentVal ? " selected" : "");
+          btn.textContent = city;
+          btn.addEventListener("pointerdown", function (ev) {
+            ev.preventDefault();
+            combo.input.value = city;
+            menu.hidden = true;
+            combo.activeIndex = -1;
+          });
+          menu.appendChild(btn);
+          combo.buttons.push(btn);
+        }
+
+        const q = useFilter ? query.trim().toLowerCase() : "";
+        if (!q) {
+          if (popular.length) {
+            addGroupLabel(menu, "Major US Cities (" + popular.length + ")");
+            popular.forEach(appendCityButton);
+          }
+          if (remaining.length) {
+            addGroupLabel(menu, "All US Cities (" + allCities.length + ")");
+            remaining.slice(0, 120).forEach(appendCityButton);
+            if (remaining.length > 120) {
+              const hint = document.createElement("div");
+              hint.className = "combo-hint";
+              hint.textContent = "Type to search all " + allCities.length + " US cities...";
+              menu.appendChild(hint);
+            }
+          }
+          return;
+        }
+
+        const starts = [];
+        const contains = [];
+        for (let i = 0; i < allCities.length; i++) {
+          const item = allCities[i];
+          const lower = item.toLowerCase();
+          if (lower.startsWith(q)) {
+            starts.push(item);
+          } else if (lower.indexOf(q) !== -1) {
+            contains.push(item);
+          }
+          if (starts.length >= 100) break;
+        }
+        const matches = starts.concat(contains).slice(0, 100);
+        if (!matches.length) {
+          const empty = document.createElement("div");
+          empty.className = "combo-hint";
+          empty.textContent = "No listed city match; press Plan Route to geocode address.";
+          menu.appendChild(empty);
+          return;
+        }
+        addGroupLabel(menu, "Matching Cities (" + matches.length + ")");
+        matches.forEach(appendCityButton);
+      }
+
+      document.querySelectorAll("[data-combo]").forEach(function (root) {
+        const input = root.querySelector("input");
+        const toggle = root.querySelector(".combo-toggle");
+        const menu = root.querySelector(".combo-menu");
+        const combo = { root: root, input: input, toggle: toggle, menu: menu, buttons: [], activeIndex: -1 };
+        combos.push(combo);
+
+        function openDirectory() {
+          closeAllMenus(menu);
+          renderOptions(combo, "", false);
+          menu.hidden = false;
+        }
+
+        input.addEventListener("focus", openDirectory);
+        input.addEventListener("click", function () {
+          if (menu.hidden) openDirectory();
+        });
+        input.addEventListener("input", function () {
+          closeAllMenus(menu);
+          renderOptions(combo, input.value, true);
+          menu.hidden = false;
+        });
+
+        toggle.addEventListener("pointerdown", function (ev) {
+          ev.preventDefault();
+          if (menu.hidden) {
+            openDirectory();
+            input.focus();
+          } else {
+            menu.hidden = true;
+            combo.activeIndex = -1;
+          }
+        });
+
+        input.addEventListener("keydown", function (ev) {
+          if (menu.hidden && (ev.key === "ArrowDown" || ev.key === "ArrowUp")) {
+            openDirectory();
+            ev.preventDefault();
+            return;
+          }
+          if (menu.hidden) return;
+          if (ev.key === "Escape") {
+            menu.hidden = true;
+            combo.activeIndex = -1;
+            return;
+          }
+          if (!combo.buttons.length) return;
+          if (ev.key === "ArrowDown") {
+            ev.preventDefault();
+            combo.activeIndex = (combo.activeIndex + 1) % combo.buttons.length;
+          } else if (ev.key === "ArrowUp") {
+            ev.preventDefault();
+            combo.activeIndex = (combo.activeIndex - 1 + combo.buttons.length) % combo.buttons.length;
+          } else if (ev.key === "Enter" && combo.activeIndex >= 0) {
+            ev.preventDefault();
+            input.value = combo.buttons[combo.activeIndex].textContent;
+            menu.hidden = true;
+            combo.activeIndex = -1;
+            return;
+          } else {
+            return;
+          }
+          combo.buttons.forEach(function (btn, idx) {
+            btn.classList.toggle("active", idx === combo.activeIndex);
+          });
+          combo.buttons[combo.activeIndex].scrollIntoView({ block: "nearest" });
+        });
+      });
+
+      document.addEventListener("pointerdown", function (ev) {
+        if (!ev.target.closest("[data-combo]")) {
+          closeAllMenus(null);
+        }
+      });
+    })();
+  </script>
+  <script>
+    const map = L.map("map").setView([39.5, -98.35], 4);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19,
+      attribution: "Tiles &copy; Esri"
+    }).addTo(map);
+
+    function createBadgeIcon(label, cls, size) {
+      return L.divIcon({
+        className: "",
+        html: '<div class="route-pin ' + cls + '" style="width:' + size + 'px;height:' + size + 'px;">' + label + "</div>",
+        iconSize: [size, size],
+        iconAnchor: [size / 2, size / 2],
+        popupAnchor: [0, -(size / 2)]
+      });
+    }
+
+    const dataEl = document.getElementById("route-geojson-data");
+    if (dataEl) {
+      const geojson = JSON.parse(dataEl.textContent);
+      const stopMarkers = {};
+
+      const layer = L.geoJSON(geojson, {
+        style: function (feature) {
+          if (feature.geometry.type === "LineString") {
+            return { color: "#2563eb", weight: 4, opacity: 0.88 };
+          }
+        },
+        pointToLayer: function (feature, latlng) {
+          const p = feature.properties || {};
+          if (p.role === "start") {
+            return L.marker(latlng, { icon: createBadgeIcon("S", "pin-start", 26) });
+          }
+          if (p.role === "finish") {
+            return L.marker(latlng, { icon: createBadgeIcon("F", "pin-finish", 26) });
+          }
+          return L.marker(latlng, { icon: createBadgeIcon(String(p.stop_number || ""), "pin-stop", 24) });
+        },
+        onEachFeature: function (feature, layerObj) {
+          const p = feature.properties || {};
+          if (p.role === "fuel_stop") {
+            const html =
+              "<strong>Stop #" + p.stop_number + ": " + p.station_name + "</strong><br>" +
+              p.address + "<br>" +
+              p.city + ", " + p.state + "<br>" +
+              "Mile Marker: " + p.mile_marker + " mi<br>" +
+              "Price: $" + p.price_per_gallon + "/gal<br>" +
+              "Gallons Filled: " + p.gallons_filled + " gal<br>" +
+              "Stop Cost: $" + p.stop_cost_usd;
+            layerObj.bindPopup(html);
+            stopMarkers[String(p.stop_number)] = layerObj;
+          } else if (p.title) {
+            layerObj.bindPopup("<strong>" + p.title + "</strong>");
+          }
+        }
+      }).addTo(map);
+
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) {
+        map.fitBounds(bounds, { padding: [24, 24] });
+      }
+
+      document.querySelectorAll(".stop-item").forEach(function (el) {
+        el.addEventListener("click", function () {
+          const marker = stopMarkers[el.dataset.stop];
+          if (marker) {
+            map.setView(marker.getLatLng(), 9);
+            marker.openPopup();
+          }
+        });
+      });
+    }
+  </script>
+</body>
+</html>

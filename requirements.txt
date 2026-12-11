@@ -1,0 +1,7 @@
+Django==6.1.2
+djangorestframework==3.18.3
+django-cors-headers==4.9.0
+numpy==2.5.4
+scipy==1.18.1
+pgeocode==0.5.0
+requests==2.34.2
